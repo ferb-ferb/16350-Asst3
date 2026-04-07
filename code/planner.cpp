@@ -740,20 +740,20 @@ StateToString(const unordered_set<GroundedCondition, GroundedConditionHasher,
 int CalculateHeuristic(
     const unordered_set<GroundedCondition, GroundedConditionHasher,
                         GroundedConditionComparator> &state,
-    Env *env) {
+    Env *env, int max_pos_effects) {
   int unsatisfied_goals = 0;
   for (const GroundedCondition &g : env->get_goal()) {
     bool is_in_state = (state.find(g) != state.end());
 
-    if (g.get_truth() && !is_in_state) {
-      // Goal wants it TRUE, but it's missing
+    if (g.get_truth() && !is_in_state)
       unsatisfied_goals++;
-    } else if (!g.get_truth() && is_in_state) {
-      // Goal wants it FALSE, but it's present
+    else if (!g.get_truth() && is_in_state)
       unsatisfied_goals++;
-    }
   }
-  return unsatisfied_goals;
+
+  // Use ceiling division to round up (e.g., 3 goals / 2 max effects = 2 steps
+  // minimum) Integer math trick for ceiling division: (A + B - 1) / B
+  return (unsatisfied_goals + max_pos_effects - 1) / max_pos_effects;
 }
 list<GroundedAction> planner(Env *env) {
   std::priority_queue<Node *, std::vector<Node *>, NodeComparator>
@@ -845,7 +845,18 @@ list<GroundedAction> planner(Env *env) {
   // 3. START THE SEARCH
   int expanded_states = 0;
   unordered_set<string> closed_list;
-
+  int max_positive_effects = 1; // Default to 1 to prevent division by zero
+  for (const Action &a : actions) {
+    int pos_effects = 0;
+    for (const Condition &effect : a.get_effects()) {
+      if (effect.get_truth() == true) {
+        pos_effects++;
+      }
+    }
+    if (pos_effects > max_positive_effects) {
+      max_positive_effects = pos_effects;
+    }
+  }
   while (!pq.empty()) {
     Node *curr = pq.top();
     pq.pop();
@@ -908,8 +919,9 @@ list<GroundedAction> planner(Env *env) {
         }
 
         int g = curr->g + 1;
-        int h =
-            CalculateHeuristic(next_state, env); // Baseline: No heuristic yet
+        int h = CalculateHeuristic(
+            next_state, env,
+            max_positive_effects); // Baseline: No heuristic yet
 
         Node *child = new Node(next_state, g, h, curr, ga);
         pq.push(child);
