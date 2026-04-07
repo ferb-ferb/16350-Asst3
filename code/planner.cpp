@@ -1,3 +1,4 @@
+#include <chrono>
 #include <fstream>
 #include <iostream>
 // #include <boost/functional/hash.hpp>
@@ -913,8 +914,15 @@ int main(int argc, char *argv[]) {
   if (print_status) {
     cout << *env;
   }
+  auto start_time = chrono::high_resolution_clock::now();
 
   list<GroundedAction> actions = planner(env);
+
+  // ---- END TIMER ----
+  auto end_time = chrono::high_resolution_clock::now();
+  auto duration =
+      chrono::duration_cast<chrono::milliseconds>(end_time - start_time);
+  cout << "Time taken: " << duration.count() << " ms" << endl;
 
   cout << "\nPlan: " << endl;
   for (GroundedAction gac : actions) {
